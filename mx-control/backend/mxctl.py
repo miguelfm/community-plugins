@@ -1976,12 +1976,36 @@ def refresh_batteries(opened, payload: dict | None, skip: set[str] | None = None
             continue
         dev = by_id.get(str(item.get("id") or ""))
         if dev is None or getattr(dev, "online", None) is False:
+            if dev is not None and getattr(dev, "online", None) is False and item.get("online"):
+                item["online"] = False
+                changed = True
             continue
         battery = battery_payload(dev)
         if battery is not None and battery_differs(item.get("battery"), battery):
             item["battery"] = battery
             changed = True
     return changed
+
+
+def probe_offline_devices(opened, payload: dict | None) -> list[str]:
+    """Check if any paired device recorded as offline has woken up."""
+    devices = (payload or {}).get("devices") or []
+    if not devices:
+        return []
+    by_id = {device_id(dev): dev for dev in iter_devices(opened)}
+    woken = []
+    for item in devices:
+        if item.get("online"):
+            continue
+        dev = by_id.get(str(item.get("id") or ""))
+        if dev is None:
+            continue
+        try:
+            if bool(dev.ping()):
+                woken.append(str(item.get("id") or ""))
+        except Exception:
+            pass
+    return woken
 
 
 def serve_command() -> int:
@@ -2115,7 +2139,25 @@ def serve_command() -> int:
                 if time.monotonic() - last_heartbeat >= HEARTBEAT_SEC:
                     last_heartbeat = time.monotonic()
                     refresh_batteries(opened, payload, skip=covered)
-                    actions.check(list(iter_devices(opened)))
+                    woken = probe_offline_devices(opened, payload)
+                    if woken:
+                        hid_devices, adapters = scan_hidraw_with_battery()
+                        for wid in woken:
+                            payload = refresh_one_device(
+                                mods,
+                                opened,
+                                hid_devices,
+                                adapters,
+                                permission_error,
+                                wid,
+                                payload,
+                                last_error,
+                                reuse_hosts=False,
+                            )
+                        actions.sync(list(iter_devices(opened)), actions.bindings)
+                        sync_pointer(payload, force=True)
+                    else:
+                        actions.check(list(iter_devices(opened)))
                     payload["lastError"] = last_error
                     publish(payload)
                 elif sysfs_changed or action_changed or pointer_changed:
