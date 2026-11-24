@@ -2,6 +2,7 @@
 #   python3 tests/reapply_test.py
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 import mxctl  # noqa: E402
@@ -39,6 +40,24 @@ class Dev:
         return {s.name: s.applied for s in self.settings if s}
 
 
+def test_solaar_ownership():
+    mouse = Dev("E", cookie=b"\x12\x34")
+    configured = {"old-device"}
+    with patch("mxctl.solaar_is_running", return_value=True):
+        assert not mxctl.reapply_saved(iter([mouse]), configured)
+    assert mouse.applied()["dpi"] == 0
+    assert mouse.cookie == b"\x12\x34"
+    assert configured == set()
+
+    with patch("mxctl.solaar_is_running", return_value=False):
+        assert mxctl.reapply_saved(iter([mouse]), configured)
+    assert mouse.applied()["dpi"] == 1
+    assert mouse.cookie == mxctl.RESET_COOKIE
+
+
+test_solaar_ownership()
+solaar_absent = patch("mxctl.solaar_is_running", return_value=False)
+solaar_absent.start()
 configured = set()
 
 # A reset device gets its saved settings back, except kinds the plugin never writes.
@@ -85,4 +104,5 @@ cam.name = "Brio webcam"
 assert not mxctl.reapply_saved([cam], configured)
 assert cam.cookie == b"\x00\x00"
 
+solaar_absent.stop()
 print("ok")

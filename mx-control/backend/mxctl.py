@@ -809,10 +809,34 @@ def device_is_online(dev) -> bool:
         return bool(getattr(dev, "online", False))
 
 
+def solaar_is_running() -> bool:
+    """Check the GUI's session-bus name without starting it."""
+    try:
+        from gi.repository import Gio, GLib
+    except ImportError:
+        return False
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        reply = bus.call_sync(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus",
+            "org.freedesktop.DBus", "NameHasOwner",
+            GLib.Variant("(s)", ("io.github.pwr_solaar.solaar",)),
+            GLib.VariantType.new("(b)"), Gio.DBusCallFlags.NONE, 1000, None,
+        )
+        return reply.unpack()[0]
+    except GLib.Error:
+        return False
+
+
 def reapply_saved(devices, configured: set) -> bool:
     """Write saved settings back to devices that reset, as the Solaar app does
     on activation. Devices without ConfigChange are re-applied after being
     offline; `configured` holds their ids. Returns True if anything was applied."""
+    if solaar_is_running():
+        # Solaar owns the automatic restore and its ConfigChange cookie.
+        configured.clear()
+        return False
+
     try:
         from logitech_receiver.hidpp20_constants import SupportedFeature
     except ImportError:
@@ -2069,7 +2093,7 @@ def serve_command() -> int:
             on_partial=publish,
         )
         configured: set[str] = set()
-        reapply_saved(list(iter_devices(opened)), configured)
+        reapply_saved(iter_devices(opened), configured)
         last_reset_check = time.monotonic()
         try:
             actions.sync(list(iter_devices(opened)), load_actions())
@@ -2096,7 +2120,7 @@ def serve_command() -> int:
             if not cmds and not topology_changed:
                 if time.monotonic() - last_reset_check >= RESET_CHECK_SEC:
                     last_reset_check = time.monotonic()
-                    if reapply_saved(list(iter_devices(opened)), configured):
+                    if reapply_saved(iter_devices(opened), configured):
                         # A reset also drops the diversions button actions use.
                         actions.check(list(iter_devices(opened)))
                 # Worker failures restore input on the command-handle owner
