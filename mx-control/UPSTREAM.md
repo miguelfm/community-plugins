@@ -32,6 +32,8 @@ the manifest and translations. The upstream QML/JS UI is not used.
   switch, battery swap). The Solaar app does this on device activation; `serve` did not, so
   without the app running a mouse fell back to its default DPI. `serve` checks every
   `RESET_CHECK_SEC` through the HID++ ConfigChange cookie, which a reset clears.
+  Before restoring, it checks Solaar's application name on the session bus. While
+  Solaar owns the name, the plugin leaves both the settings and the cookie to Solaar.
 - `probe_offline_devices()` probes paired devices recorded as offline during the 60 s
   heartbeat via `ping()` to automatically redetect devices that wake up from sleep
   without requiring a manual refresh.
