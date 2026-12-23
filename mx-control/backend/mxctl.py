@@ -449,7 +449,8 @@ def battery_payload(dev) -> dict | None:
         level_n = int(level) if level is not None and not hasattr(level, "name") else None
     except Exception:
         level_n = None
-    status = str(getattr(battery, "status", "") or "")
+    battery_status = getattr(battery, "status", None)
+    status = str(battery_status) if battery_status is not None else ""
     voltage = getattr(battery, "voltage", None)
     return {
         "level": level_n,
@@ -715,6 +716,10 @@ def import_solaar():
         from solaar import configuration
     except ImportError as exc:
         return None, str(exc)
+    # Solaar uses a fixed HID++ software ID; requests from this separate
+    # process must have their own ID to avoid accepting Solaar replies.
+    if hasattr(base, "SOLAAR_SOFTWARE_ID"):
+        base.SOLAAR_SOFTWARE_ID = 0x0C
     _KNOWN_RECEIVERS = KNOWN_RECEIVERS
     pids = set()
     for key in KNOWN_RECEIVERS:

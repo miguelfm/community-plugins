@@ -94,6 +94,7 @@ Reads the devices again, the same as right-clicking the capsule.
 ```bash
 lua tests/shared_test.lua      # logic tests (plain Lua; shared.luau stays Lua-compatible)
 python3 tests/reapply_test.py  # re-applying saved settings after a reset (needs Solaar)
+python3 tests/battery_test.py  # battery state and HID++ software ID (needs Solaar)
 noctalia plugins lint .        # settings declared vs. used
 ```
 

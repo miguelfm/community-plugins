@@ -12,11 +12,11 @@ plugin is that helper, and it is his. Local changes are listed below.
 | Licence | GPL-2.0-or-later, see `LICENSE` |
 | Files | `mxctl.py`, `mxactions.py`, `mxpointer.py` |
 
-SHA-256 of the copied files. `mxctl.py` differs from upstream by the local changes below;
+SHA-256 of the local backend files. `mxctl.py` differs from upstream by the local changes below;
 the other two are byte-identical:
 
 ```
-3bc890520c3584a3c94f40481e09bfe5e103bca2f307448eab8f79be86a403c3  backend/mxctl.py
+1d9202ee1b4f0ffdb680ff1eea932cf891c7e5f042817274f08f5120883db48c  backend/mxctl.py
 6f14325f8710bb185adf19712d0acfb7dc2440ea58bbe8c793fcbdd02467a767  backend/mxactions.py
 f22cb52bb21e399e40f13fd00f38f661252dd9759013d82b89e03277bfaa3157  backend/mxpointer.py
 ```
@@ -37,6 +37,14 @@ the manifest and translations. The upstream QML/JS UI is not used.
 - `probe_offline_devices()` probes paired devices recorded as offline during the 60 s
   heartbeat via `ping()` to automatically redetect devices that wake up from sleep
   without requiring a manual refresh.
+- With Solaar 1.1.20's fixed HID++ software ID (`0x0B`), `import_solaar()` assigns
+  `0x0C` to the MX Control process so it can distinguish its own peripheral replies
+  from the Solaar application's replies. This was applied after a wrong battery
+  feature had been cached for an MX Keys S (`0x1001` instead of `0x1004`).
+- `battery_payload()` preserves the zero-valued `BatteryStatus.DISCHARGING` flag
+  when serializing status. On 2026-12-23 the MX Keys S showed 1% in the widget while
+  the receiver reported 95%. After repairing Solaar's local feature cache and
+  restarting the existing helper, both reported 95% while discharging.
 
 Re-apply these changes when copying a newer upstream `mxctl.py`.
 
@@ -50,6 +58,6 @@ Re-apply these changes when copying a newer upstream `mxctl.py`.
 
 ## Updating
 
-Copy the three files from a newer upstream commit, re-apply the local change, update the
+Copy the three files from a newer upstream commit, re-apply the local changes, update the
 table and hashes above,
 then re-check the `status.json` shape and command ops against `shared.luau`.
